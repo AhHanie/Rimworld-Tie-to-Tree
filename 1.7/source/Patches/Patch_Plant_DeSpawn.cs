@@ -9,12 +9,12 @@ namespace Tie_to_Tree
     {
         public static void Prefix(Plant __instance)
         {
-            if (TreeBindingRegistry.Count == 0 || !TreeBindingRegistry.TryGetByTree(__instance, out TreeBinding binding))
+            if (TreeBindingRegistry.Count == 0 || !TreeBindingRegistry.TryGetByTarget(__instance, out TreeBinding binding))
             {
                 return;
             }
 
-            MapComponent_TreeBindings.Untie(binding, UnbindReason.TreeLost, true);
+            MapComponent_TreeBindings.Untie(binding, UnbindReason.TargetLost, true);
         }
     }
 }

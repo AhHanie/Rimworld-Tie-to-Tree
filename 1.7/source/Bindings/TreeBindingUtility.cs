@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using RimWorld;
 using Verse;
@@ -5,9 +6,16 @@ using Verse.AI;
 
 namespace Tie_to_Tree
 {
+    public enum TieTargetKind
+    {
+        None,
+        Tree,
+        Structure
+    }
+
     public struct TreeCandidate
     {
-        public Plant tree;
+        public Thing target;
 
         public IntVec3 cell;
 
@@ -22,11 +30,69 @@ namespace Tie_to_Tree
 
         private const int PreselectionPool = 24;
 
+        private const int MinPerKind = 3;
+
         private const int CandidateCacheTicks = 250;
 
         private const int MaxCachedEntries = 64;
 
         private static readonly Dictionary<long, KeyValuePair<int, bool>> candidateCache = new Dictionary<long, KeyValuePair<int, bool>>();
+
+        private static readonly List<TreeCandidate> poolTrees = new List<TreeCandidate>(PreselectionPool + 1);
+
+        private static readonly List<TreeCandidate> poolStructures = new List<TreeCandidate>(PreselectionPool + 1);
+
+        private static readonly List<TreeCandidate> reachTrees = new List<TreeCandidate>();
+
+        private static readonly List<TreeCandidate> reachStructures = new List<TreeCandidate>();
+
+        private static readonly List<TreeCandidate> leftover = new List<TreeCandidate>();
+
+        private static readonly Comparison<TreeCandidate> distanceComparison = (a, b) => a.distance.CompareTo(b.distance);
+
+        private static List<ThingDef> structureDefs;
+
+        private static HashSet<ThingDef> structureDefSet;
+
+        public static List<ThingDef> StructureDefs
+        {
+            get
+            {
+                if (structureDefs == null)
+                {
+                    BuildStructureDefs();
+                }
+
+                return structureDefs;
+            }
+        }
+
+        private static void BuildStructureDefs()
+        {
+            List<ThingDef> list = new List<ThingDef>();
+            HashSet<ThingDef> set = new HashSet<ThingDef>();
+            List<ThingDef> all = DefDatabase<ThingDef>.AllDefsListForReading;
+            for (int i = 0; i < all.Count; i++)
+            {
+                ThingDef def = all[i];
+                if (!def.HasModExtension<TieTargetExtension>())
+                {
+                    continue;
+                }
+
+                if (def.category != ThingCategory.Building || def.Size != IntVec2.One || def.passability == Traversability.Impassable)
+                {
+                    Logger.Warning("Skipped tie target " + def.defName + ": it must be a 1x1 passable building.");
+                    continue;
+                }
+
+                list.Add(def);
+                set.Add(def);
+            }
+
+            structureDefSet = set;
+            structureDefs = list;
+        }
 
         public static bool IsTreeDef(Plant plant)
         {
@@ -37,29 +103,88 @@ namespace Tie_to_Tree
                 && !(plant is DeadPlant);
         }
 
-        public static bool IsTreeUsable(Plant tree, Pawn captor, Pawn target)
+        public static bool IsStructureTarget(Thing thing)
         {
-            if (!IsTreeDef(tree) || !tree.Spawned || tree.Destroyed)
+            if (!(thing is Building) || thing is Building_TreeRestraint)
             {
                 return false;
             }
 
-            if (tree.Growth < MinTreeGrowth)
+            if (structureDefs == null)
+            {
+                BuildStructureDefs();
+            }
+
+            return structureDefSet.Contains(thing.def);
+        }
+
+        public static TieTargetKind GetKind(Thing thing)
+        {
+            if (thing is Plant plant)
+            {
+                return IsTreeDef(plant) ? TieTargetKind.Tree : TieTargetKind.None;
+            }
+
+            return IsStructureTarget(thing) ? TieTargetKind.Structure : TieTargetKind.None;
+        }
+
+        public static bool IsTieTarget(Thing thing)
+        {
+            return GetKind(thing) != TieTargetKind.None;
+        }
+
+        public static bool IsBindingTargetIntact(Thing target, Map expectedMap)
+        {
+            return target != null
+                && !target.Destroyed
+                && target.Spawned
+                && target.Map == expectedMap
+                && IsTieTarget(target)
+                && !target.IsBurning();
+        }
+
+        public static bool IsTargetUsable(Thing target, Pawn captor, Pawn prisoner)
+        {
+            if (target == null || !target.Spawned || target.Destroyed)
             {
                 return false;
             }
 
-            if (tree.IsBurning() || tree.Dying || tree.Position.Fogged(tree.Map))
+            TieTargetKind kind = GetKind(target);
+            if (kind == TieTargetKind.None)
             {
                 return false;
             }
 
-            if (captor != null && tree.IsForbidden(captor))
+            return IsTargetUsable(target, kind, captor, prisoner);
+        }
+
+        private static bool IsTargetUsable(Thing target, TieTargetKind kind, Pawn captor, Pawn prisoner)
+        {
+            if (target.IsBurning() || target.Position.Fogged(target.Map))
             {
                 return false;
             }
 
-            if (TreeBindingRegistry.TryGetByTree(tree, out TreeBinding owner) && owner.prisoner != target)
+            if (kind == TieTargetKind.Tree)
+            {
+                Plant plant = (Plant)target;
+                if (plant.Growth < MinTreeGrowth || plant.Dying)
+                {
+                    return false;
+                }
+            }
+            else if (target.Faction != Faction.OfPlayer || target.HitPoints <= 0)
+            {
+                return false;
+            }
+
+            if (captor != null && target.IsForbidden(captor))
+            {
+                return false;
+            }
+
+            if (TreeBindingRegistry.TryGetByTarget(target, out TreeBinding owner) && owner.prisoner != prisoner)
             {
                 return false;
             }
@@ -67,14 +192,23 @@ namespace Tie_to_Tree
             return true;
         }
 
-        public static bool IsCellUsable(IntVec3 cell, Map map, Pawn captor, Pawn target)
+        public static bool IsCellUsable(IntVec3 cell, Map map, Pawn captor, Pawn prisoner, Thing host)
         {
             if (!cell.InBounds(map) || !cell.Walkable(map) || cell.Fogged(map))
             {
                 return false;
             }
 
-            if (cell.GetFirstBuilding(map) != null || cell.ContainsStaticFire(map))
+            List<Thing> things = cell.GetThingList(map);
+            for (int i = 0; i < things.Count; i++)
+            {
+                if (things[i] is Building && things[i] != host)
+                {
+                    return false;
+                }
+            }
+
+            if (cell.ContainsStaticFire(map))
             {
                 return false;
             }
@@ -90,10 +224,10 @@ namespace Tie_to_Tree
             return true;
         }
 
-        public static bool TryFindTieCell(Plant tree, Pawn captor, Pawn target, out IntVec3 cell)
+        public static bool TryFindTieCell(Thing target, Pawn captor, Pawn prisoner, out IntVec3 cell)
         {
-            cell = tree.Position;
-            if (!IsCellUsable(cell, tree.Map, captor, target))
+            cell = target.Position;
+            if (!IsCellUsable(cell, target.Map, captor, prisoner, target))
             {
                 return false;
             }
@@ -101,10 +235,10 @@ namespace Tie_to_Tree
             return captor == null || captor.CanReserve(cell);
         }
 
-        public static bool HasAnyCandidate(Pawn captor, Pawn target)
+        public static bool HasAnyCandidate(Pawn captor, Pawn prisoner)
         {
             int now = Find.TickManager.TicksGame;
-            long key = ((long)captor.thingIDNumber << 32) | (uint)target.thingIDNumber;
+            long key = ((long)captor.thingIDNumber << 32) | (uint)prisoner.thingIDNumber;
             if (candidateCache.TryGetValue(key, out KeyValuePair<int, bool> cached) && now - cached.Key < CandidateCacheTicks && now >= cached.Key)
             {
                 return cached.Value;
@@ -115,70 +249,125 @@ namespace Tie_to_Tree
                 candidateCache.Clear();
             }
 
-            bool result = FindCandidates(captor, target, 1).Count > 0;
+            bool result = FindCandidates(captor, prisoner, 1).Count > 0;
             candidateCache[key] = new KeyValuePair<int, bool>(now, result);
             return result;
         }
 
-        public static List<TreeCandidate> FindCandidates(Pawn captor, Pawn target, int max)
+        public static List<TreeCandidate> FindCandidates(Pawn captor, Pawn prisoner, int max)
         {
-            List<TreeCandidate> pool = new List<TreeCandidate>();
+            List<TreeCandidate> result = new List<TreeCandidate>(max);
             Map map = captor.Map;
-            if (map == null || !target.Spawned)
+            if (map == null || !prisoner.Spawned || max <= 0)
             {
-                return pool;
+                return result;
             }
 
-            TreeBindingRegistry.TryGet(target, out TreeBinding current);
-            IntVec3 origin = target.Position;
+            TreeBindingRegistry.TryGet(prisoner, out TreeBinding current);
+            Thing currentTarget = current?.target;
+            IntVec3 origin = prisoner.Position;
             float maxDistanceSquared = SearchRadius * SearchRadius;
-            List<Thing> plants = map.listerThings.ThingsInGroup(ThingRequestGroup.Plant);
-            for (int i = 0; i < plants.Count; i++)
+
+            poolTrees.Clear();
+            poolStructures.Clear();
+            CollectPool(map.listerThings.ThingsInGroup(ThingRequestGroup.Plant), TieTargetKind.Tree, captor, prisoner, currentTarget, origin, maxDistanceSquared, poolTrees);
+            List<ThingDef> defs = StructureDefs;
+            for (int i = 0; i < defs.Count; i++)
             {
-                Plant tree = plants[i] as Plant;
-                if (!IsTreeDef(tree))
+                CollectPool(map.listerThings.ThingsOfDef(defs[i]), TieTargetKind.Structure, captor, prisoner, currentTarget, origin, maxDistanceSquared, poolStructures);
+            }
+
+            int quota = Math.Min(MinPerKind, max / 2);
+            if (quota == 0)
+            {
+                poolTrees.AddRange(poolStructures);
+                poolTrees.Sort(distanceComparison);
+                FillReachable(poolTrees, captor, max, result);
+                poolTrees.Clear();
+                poolStructures.Clear();
+                return result;
+            }
+
+            reachTrees.Clear();
+            reachStructures.Clear();
+            leftover.Clear();
+            FillReachable(poolTrees, captor, max, reachTrees);
+            FillReachable(poolStructures, captor, max, reachStructures);
+
+            int treeTake = Math.Min(quota, reachTrees.Count);
+            int structureTake = Math.Min(quota, reachStructures.Count);
+            for (int i = 0; i < treeTake; i++)
+            {
+                result.Add(reachTrees[i]);
+            }
+
+            for (int i = 0; i < structureTake; i++)
+            {
+                result.Add(reachStructures[i]);
+            }
+
+            for (int i = treeTake; i < reachTrees.Count; i++)
+            {
+                InsertSorted(leftover, reachTrees[i]);
+            }
+
+            for (int i = structureTake; i < reachStructures.Count; i++)
+            {
+                InsertSorted(leftover, reachStructures[i]);
+            }
+
+            for (int i = 0; i < leftover.Count && result.Count < max; i++)
+            {
+                result.Add(leftover[i]);
+            }
+
+            result.Sort(distanceComparison);
+            poolTrees.Clear();
+            poolStructures.Clear();
+            reachTrees.Clear();
+            reachStructures.Clear();
+            leftover.Clear();
+            return result;
+        }
+
+        private static void CollectPool(List<Thing> things, TieTargetKind kind, Pawn captor, Pawn prisoner, Thing currentTarget, IntVec3 origin, float maxDistanceSquared, List<TreeCandidate> pool)
+        {
+            for (int i = 0; i < things.Count; i++)
+            {
+                Thing thing = things[i];
+                float distance = (thing.Position - origin).LengthHorizontalSquared;
+                if (distance > maxDistanceSquared || (pool.Count >= PreselectionPool && distance >= pool[pool.Count - 1].distance))
                 {
                     continue;
                 }
 
-                float distance = (tree.Position - origin).LengthHorizontalSquared;
-                if (distance > maxDistanceSquared)
+                if (thing == currentTarget || GetKind(thing) != kind)
                 {
                     continue;
                 }
 
-                if (current != null && current.tree == tree)
+                if (!thing.Spawned || thing.Destroyed || !IsTargetUsable(thing, kind, captor, prisoner) || !TryFindTieCell(thing, captor, prisoner, out IntVec3 cell))
                 {
                     continue;
                 }
 
-                if (pool.Count >= PreselectionPool && distance >= pool[pool.Count - 1].distance)
-                {
-                    continue;
-                }
-
-                if (!IsTreeUsable(tree, captor, target) || !TryFindTieCell(tree, captor, target, out IntVec3 cell))
-                {
-                    continue;
-                }
-
-                InsertSorted(pool, new TreeCandidate { tree = tree, cell = cell, distance = distance });
+                InsertSorted(pool, new TreeCandidate { target = thing, cell = cell, distance = distance });
                 if (pool.Count > PreselectionPool)
                 {
                     pool.RemoveAt(pool.Count - 1);
                 }
             }
+        }
 
-            List<TreeCandidate> reachable = new List<TreeCandidate>();
-            for (int i = 0; i < pool.Count && reachable.Count < max; i++)
+        private static void FillReachable(List<TreeCandidate> pool, Pawn captor, int max, List<TreeCandidate> output)
+        {
+            for (int i = 0; i < pool.Count && output.Count < max; i++)
             {
                 if (captor.CanReach(pool[i].cell, PathEndMode.OnCell, Danger.Deadly))
                 {
-                    reachable.Add(pool[i]);
+                    output.Add(pool[i]);
                 }
             }
-
-            return reachable;
         }
 
         private static void InsertSorted(List<TreeCandidate> pool, TreeCandidate candidate)
@@ -202,9 +391,9 @@ namespace Tie_to_Tree
             return target.Faction == Faction.OfPlayer && !target.IsPrisonerOfColony;
         }
 
-        public static string DescribeTree(Plant tree)
+        public static string DescribeTarget(Thing target)
         {
-            return tree.LabelNoCount;
+            return target.LabelNoCount;
         }
     }
 }

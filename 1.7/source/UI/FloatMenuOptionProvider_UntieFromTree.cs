@@ -18,12 +18,12 @@ namespace Tie_to_Tree
         protected override FloatMenuOption GetSingleOptionFor(Pawn clickedPawn, FloatMenuContext context)
         {
             Pawn actor = context.FirstSelectedPawn;
-            if (actor == null || !TreeBindingRegistry.IsBound(clickedPawn))
+            if (actor == null || !TreeBindingRegistry.TryGet(clickedPawn, out TreeBinding binding))
             {
                 return null;
             }
 
-            string label = "TietoTree.UntieFromTree".Translate(clickedPawn.LabelCap, clickedPawn);
+            string label = "TietoTree.UntieFromTarget".Translate(clickedPawn.LabelCap, binding.target.LabelNoCount, clickedPawn);
             if (!actor.CanReach(clickedPawn, PathEndMode.Touch, Danger.Deadly))
             {
                 return new FloatMenuOption(label + ": " + "NoPath".Translate().CapitalizeFirst(), null);

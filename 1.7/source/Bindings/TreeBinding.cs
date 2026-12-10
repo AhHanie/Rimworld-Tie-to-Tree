@@ -7,7 +7,7 @@ namespace Tie_to_Tree
     {
         public Pawn prisoner;
 
-        public Plant tree;
+        public Thing target;
 
         public Building_TreeRestraint anchor;
 
@@ -19,12 +19,12 @@ namespace Tie_to_Tree
 
         public bool removed;
 
-        public bool HasAllReferences => prisoner != null && tree != null && anchor != null;
+        public bool HasAllReferences => prisoner != null && target != null && anchor != null;
 
         public void ExposeData()
         {
             Scribe_References.Look(ref prisoner, "prisoner");
-            Scribe_References.Look(ref tree, "tree");
+            Scribe_References.Look(ref target, "tree");
             Scribe_References.Look(ref anchor, "anchor");
             Scribe_Values.Look(ref cell, "cell");
             Scribe_Values.Look(ref nextEscapeCheckTick, "nextEscapeCheckTick", 0);
@@ -47,7 +47,7 @@ namespace Tie_to_Tree
                 return false;
             }
 
-            if (!TreeBindingUtility.IsTreeDef(tree) || tree.Destroyed || !tree.Spawned || tree.Map != expectedMap || tree.IsBurning())
+            if (!TreeBindingUtility.IsBindingTargetIntact(target, expectedMap))
             {
                 return false;
             }

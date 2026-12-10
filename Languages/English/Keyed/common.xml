@@ -21,5 +21,14 @@
     <TietoTree.PickUntiePawnTitle>Who should untie them?</TietoTree.PickUntiePawnTitle>
     <TietoTree.NoOneToUntie>No colonist can reach this prisoner to untie them.</TietoTree.NoOneToUntie>
     <TietoTree.TiedToInspect>Tied to {0}</TietoTree.TiedToInspect>
+    <TietoTree.TieToTarget>Tie {0} to a tree or column...</TietoTree.TieToTarget>
+    <TietoTree.TieToTargetChance>Tie {0} to a tree or column... ({2} chance of success)</TietoTree.TieToTargetChance>
+    <TietoTree.CannotTieToTarget>Cannot tie</TietoTree.CannotTieToTarget>
+    <TietoTree.NoTargetNearby>no suitable tree or column nearby</TietoTree.NoTargetNearby>
+    <TietoTree.TargetNoLongerValid>that tree, column or spot is no longer available</TietoTree.TargetNoLongerValid>
+    <TietoTree.PickTargetTitle>Choose a tree or column</TietoTree.PickTargetTitle>
+    <TietoTree.UntieFromTarget>Untie {0} from {1}</TietoTree.UntieFromTarget>
+    <TietoTree.CommandUntieDescTarget>Have a colonist untie this prisoner. The prisoner stays a prisoner.</TietoTree.CommandUntieDescTarget>
+    <TietoTree.MessageBrokeFreeTarget>{0} broke free from the {1} and is trying to escape!</TietoTree.MessageBrokeFreeTarget>
     <TietoTree.MessageBrokeFree>{0} broke free from the tree and is trying to escape!</TietoTree.MessageBrokeFree>
 </LanguageData>

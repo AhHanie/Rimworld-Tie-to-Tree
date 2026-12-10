@@ -13,7 +13,7 @@ namespace Tie_to_Tree
                 return;
             }
 
-            string line = "TietoTree.TiedToInspect".Translate(binding.tree.LabelNoCount);
+            string line = "TietoTree.TiedToInspect".Translate(binding.target.LabelNoCount);
             __result = __result.NullOrEmpty() ? line : __result + "\n" + line;
         }
     }

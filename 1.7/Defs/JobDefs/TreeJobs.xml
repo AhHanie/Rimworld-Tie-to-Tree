@@ -4,7 +4,7 @@
   <JobDef>
     <defName>TietoTree_TieToTree</defName>
     <driverClass>Tie_to_Tree.JobDriver_TieToTree</driverClass>
-    <reportString>tying TargetA to a tree.</reportString>
+    <reportString>tying TargetA down.</reportString>
     <alwaysShowWeapon>true</alwaysShowWeapon>
     <casualInterruptible>false</casualInterruptible>
   </JobDef>
@@ -12,7 +12,7 @@
   <JobDef>
     <defName>TietoTree_TreeUntie</defName>
     <driverClass>Tie_to_Tree.JobDriver_TreeUntie</driverClass>
-    <reportString>untying TargetA from a tree.</reportString>
+    <reportString>untying TargetA.</reportString>
     <allowOpportunisticPrefix>true</allowOpportunisticPrefix>
   </JobDef>
 

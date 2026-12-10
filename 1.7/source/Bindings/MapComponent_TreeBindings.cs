@@ -9,7 +9,7 @@ namespace Tie_to_Tree
     public enum UnbindReason
     {
         Manual,
-        TreeLost,
+        TargetLost,
         PawnLeft,
         StatusChanged,
         Released,
@@ -77,7 +77,7 @@ namespace Tie_to_Tree
                 {
                     bindings.Add(binding);
                     PushHeap(binding.nextEscapeCheckTick, binding);
-                    Logger.Message("Restored tie of " + binding.prisoner.LabelShort + " to " + binding.tree.LabelShort);
+                    Logger.Message("Restored tie of " + binding.prisoner.LabelShort + " to " + binding.target.LabelShort);
                 }
                 else
                 {
@@ -121,14 +121,14 @@ namespace Tie_to_Tree
             }
         }
 
-        public TreeBinding Bind(Pawn prisoner, Plant tree, IntVec3 cell)
+        public TreeBinding Bind(Pawn prisoner, Thing target, IntVec3 cell)
         {
-            if (prisoner == null || tree == null || !prisoner.Spawned || !tree.Spawned || prisoner.Map != map || tree.Map != map)
+            if (prisoner == null || target == null || !prisoner.Spawned || !target.Spawned || prisoner.Map != map || target.Map != map)
             {
                 return null;
             }
 
-            if (TreeBindingRegistry.TryGetByTree(tree, out TreeBinding treeOwner) && treeOwner.prisoner != prisoner)
+            if (TreeBindingRegistry.TryGetByTarget(target, out TreeBinding targetOwner) && targetOwner.prisoner != prisoner)
             {
                 return null;
             }
@@ -156,7 +156,7 @@ namespace Tie_to_Tree
             TreeBinding binding = new TreeBinding
             {
                 prisoner = prisoner,
-                tree = tree,
+                target = target,
                 anchor = anchor,
                 cell = cell,
                 map = map
@@ -170,7 +170,7 @@ namespace Tie_to_Tree
 
             bindings.Add(binding);
             Schedule(binding, RandomTickInRemainingDay(Find.TickManager.TicksGame));
-            Logger.Message("Tied " + prisoner.LabelShort + " to " + tree.LabelShort + " at " + cell);
+            Logger.Message("Tied " + prisoner.LabelShort + " to " + target.LabelShort + " at " + cell);
             return binding;
         }
 
@@ -384,13 +384,14 @@ namespace Tie_to_Tree
         private void Escape(TreeBinding binding)
         {
             Pawn prisoner = binding.prisoner;
+            Thing target = binding.target;
             Unbind(binding, UnbindReason.Escaped, true);
             if (prisoner == null || !prisoner.Spawned)
             {
                 return;
             }
 
-            Messages.Message("TietoTree.MessageBrokeFree".Translate(prisoner.LabelShort, prisoner), prisoner, MessageTypeDefOf.ThreatSmall);
+            Messages.Message("TietoTree.MessageBrokeFreeTarget".Translate(prisoner.LabelShort, target.LabelNoCount, prisoner), prisoner, MessageTypeDefOf.ThreatSmall);
             Find.TickManager.slower.SignalForceNormalSpeed();
 
             if (RCellFinder.TryFindBestExitSpot(prisoner, out IntVec3 spot))

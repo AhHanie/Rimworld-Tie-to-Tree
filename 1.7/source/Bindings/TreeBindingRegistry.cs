@@ -8,7 +8,7 @@ namespace Tie_to_Tree
     {
         private static readonly Dictionary<Pawn, TreeBinding> byPawn = new Dictionary<Pawn, TreeBinding>();
 
-        private static readonly Dictionary<Plant, TreeBinding> byTree = new Dictionary<Plant, TreeBinding>();
+        private static readonly Dictionary<Thing, TreeBinding> byTarget = new Dictionary<Thing, TreeBinding>();
 
         private static readonly List<TreeBinding> tmpStale = new List<TreeBinding>();
 
@@ -20,10 +20,10 @@ namespace Tie_to_Tree
             return pawn != null && byPawn.Count != 0 && byPawn.TryGetValue(pawn, out binding);
         }
 
-        public static bool TryGetByTree(Plant tree, out TreeBinding binding)
+        public static bool TryGetByTarget(Thing target, out TreeBinding binding)
         {
             binding = null;
-            return tree != null && byTree.Count != 0 && byTree.TryGetValue(tree, out binding);
+            return target != null && byTarget.Count != 0 && byTarget.TryGetValue(target, out binding);
         }
 
         public static bool IsBound(Pawn pawn)
@@ -38,13 +38,13 @@ namespace Tie_to_Tree
                 return false;
             }
 
-            if (byPawn.ContainsKey(binding.prisoner) || byTree.ContainsKey(binding.tree))
+            if (byPawn.ContainsKey(binding.prisoner) || byTarget.ContainsKey(binding.target))
             {
                 return false;
             }
 
             byPawn.Add(binding.prisoner, binding);
-            byTree.Add(binding.tree, binding);
+            byTarget.Add(binding.target, binding);
             return true;
         }
 
@@ -60,9 +60,9 @@ namespace Tie_to_Tree
                 byPawn.Remove(binding.prisoner);
             }
 
-            if (binding.tree != null && byTree.TryGetValue(binding.tree, out TreeBinding treeEntry) && treeEntry == binding)
+            if (binding.target != null && byTarget.TryGetValue(binding.target, out TreeBinding targetEntry) && targetEntry == binding)
             {
-                byTree.Remove(binding.tree);
+                byTarget.Remove(binding.target);
             }
         }
 

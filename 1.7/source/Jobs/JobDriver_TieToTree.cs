@@ -10,13 +10,13 @@ namespace Tie_to_Tree
     {
         private const TargetIndex TakeeIndex = TargetIndex.A;
 
-        private const TargetIndex TreeIndex = TargetIndex.B;
+        private const TargetIndex TargetIndexB = TargetIndex.B;
 
         private const TargetIndex CellIndex = TargetIndex.C;
 
         protected Pawn Takee => (Pawn)job.GetTarget(TakeeIndex).Thing;
 
-        protected Plant Tree => job.GetTarget(TreeIndex).Thing as Plant;
+        protected Thing Target => job.GetTarget(TargetIndexB).Thing;
 
         protected IntVec3 Cell => job.GetTarget(CellIndex).Cell;
 
@@ -24,7 +24,7 @@ namespace Tie_to_Tree
         {
             Takee.ClearAllReservations();
             return pawn.Reserve(Takee, job, 1, -1, null, errorOnFailed)
-                && pawn.Reserve(Tree, job, 1, -1, null, errorOnFailed)
+                && pawn.Reserve(Target, job, 1, -1, null, errorOnFailed)
                 && pawn.Reserve(Cell, job, 1, -1, null, errorOnFailed);
         }
 
@@ -51,24 +51,24 @@ namespace Tie_to_Tree
 
         private bool PlaceIsStillValid()
         {
-            Plant tree = Tree;
-            if (tree == null)
+            Thing target = Target;
+            if (target == null)
             {
                 return false;
             }
 
-            if (!TreeBindingUtility.IsTreeUsable(tree, pawn, Takee))
+            if (!TreeBindingUtility.IsTargetUsable(target, pawn, Takee))
             {
                 return false;
             }
 
-            return TreeBindingUtility.IsCellUsable(Cell, tree.Map, pawn, Takee);
+            return TreeBindingUtility.IsCellUsable(Cell, target.Map, pawn, Takee, target);
         }
 
         protected override IEnumerable<Toil> MakeNewToils()
         {
             this.FailOnDestroyedOrNull(TakeeIndex);
-            this.FailOnDestroyedOrNull(TreeIndex);
+            this.FailOnDestroyedOrNull(TargetIndexB);
             this.FailOnAggroMentalStateAndHostile(TakeeIndex);
             this.FailOn(() => !PlaceIsStillValid());
 
@@ -162,11 +162,11 @@ namespace Tie_to_Tree
             toil.initAction = delegate
             {
                 Pawn takee = Takee;
-                Plant tree = Tree;
+                Thing target = Target;
                 IntVec3 cell = Cell;
                 Map map = pawn.Map;
                 MapComponent_TreeBindings bindings = MapComponent_TreeBindings.For(map);
-                if (bindings == null || tree == null || !takee.IsPrisonerOfColony)
+                if (bindings == null || target == null || !takee.IsPrisonerOfColony)
                 {
                     pawn.jobs.EndCurrentJob(JobCondition.Incompletable);
                     return;
@@ -178,7 +178,7 @@ namespace Tie_to_Tree
                     return;
                 }
 
-                TreeBinding binding = bindings.Bind(takee, tree, cell);
+                TreeBinding binding = bindings.Bind(takee, target, cell);
                 if (binding == null)
                 {
                     pawn.jobs.EndCurrentJob(JobCondition.Incompletable);

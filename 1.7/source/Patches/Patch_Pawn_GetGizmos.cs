@@ -37,7 +37,7 @@ namespace Tie_to_Tree
             return new Command_Action
             {
                 defaultLabel = "TietoTree.CommandUntieLabel".Translate(),
-                defaultDesc = "TietoTree.CommandUntieDesc".Translate(),
+                defaultDesc = "TietoTree.CommandUntieDescTarget".Translate(),
                 icon = TietoTreeTextures.Untie,
                 action = delegate
                 {

@@ -13,7 +13,7 @@ namespace Tie_to_Tree
 
         public static void Draw(Pawn pawn, TreeBinding binding, Vector3 drawLoc)
         {
-            if (!pawn.Spawned || binding.tree == null || !binding.tree.Spawned || pawn.Position.Fogged(pawn.Map))
+            if (!pawn.Spawned || binding.target == null || !binding.target.Spawned || pawn.Position.Fogged(pawn.Map))
             {
                 return;
             }

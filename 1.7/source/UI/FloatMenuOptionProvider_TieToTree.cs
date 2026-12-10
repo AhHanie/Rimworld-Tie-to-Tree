@@ -10,7 +10,7 @@ namespace Tie_to_Tree
 {
     public class FloatMenuOptionProvider_TieToTree : FloatMenuOptionProvider
     {
-        private const int MaxMenuTrees = 8;
+        private const int MaxMenuTargets = 8;
 
         protected override bool Drafted => true;
 
@@ -28,7 +28,7 @@ namespace Tie_to_Tree
                 return null;
             }
 
-            string cannot = "TietoTree.CannotTieToTree".Translate();
+            string cannot = "TietoTree.CannotTieToTarget".Translate();
             if (captor.InSameExtraFaction(clickedPawn, ExtraFactionType.HomeFaction) || captor.InSameExtraFaction(clickedPawn, ExtraFactionType.MiniFaction))
             {
                 return new FloatMenuOption(cannot + ": " + "SameFaction".Translate(clickedPawn), null);
@@ -41,19 +41,19 @@ namespace Tie_to_Tree
 
             if (!TreeBindingUtility.HasAnyCandidate(captor, clickedPawn))
             {
-                return new FloatMenuOption(cannot + ": " + "TietoTree.NoTreeNearby".Translate(), null);
+                return new FloatMenuOption(cannot + ": " + "TietoTree.NoTargetNearby".Translate(), null);
             }
 
-            string label = "TietoTree.TieToTree".Translate(clickedPawn.LabelCap, clickedPawn);
+            string label = "TietoTree.TieToTarget".Translate(clickedPawn.LabelCap, clickedPawn);
             if (TreeBindingUtility.NeedsAcceptanceRoll(clickedPawn) && !clickedPawn.Downed && !clickedPawn.DevelopmentalStage.Baby())
             {
-                label = "TietoTree.TieToTreeChance".Translate(clickedPawn.LabelCap, clickedPawn, clickedPawn.GetAcceptArrestChance(captor).ToStringPercent());
+                label = "TietoTree.TieToTargetChance".Translate(clickedPawn.LabelCap, clickedPawn, clickedPawn.GetAcceptArrestChance(captor).ToStringPercent());
             }
 
             Pawn target = clickedPawn;
             Action openMenu = delegate
             {
-                OpenTreeMenu(captor, target);
+                OpenTargetMenu(captor, target);
             };
 
             return FloatMenuUtility.DecoratePrioritizedTask(new FloatMenuOption(label, openMenu, MenuOptionPriority.High, null, clickedPawn), captor, clickedPawn);
@@ -84,12 +84,12 @@ namespace Tie_to_Tree
             return target.CanBeArrestedBy(captor);
         }
 
-        private static void OpenTreeMenu(Pawn captor, Pawn target)
+        private static void OpenTargetMenu(Pawn captor, Pawn target)
         {
-            List<TreeCandidate> candidates = TreeBindingUtility.FindCandidates(captor, target, MaxMenuTrees);
+            List<TreeCandidate> candidates = TreeBindingUtility.FindCandidates(captor, target, MaxMenuTargets);
             if (candidates.Count == 0)
             {
-                Messages.Message("TietoTree.CannotTieToTree".Translate() + ": " + "TietoTree.NoTreeNearby".Translate(), target, MessageTypeDefOf.RejectInput, historical: false);
+                Messages.Message("TietoTree.CannotTieToTarget".Translate() + ": " + "TietoTree.NoTargetNearby".Translate(), target, MessageTypeDefOf.RejectInput, historical: false);
                 return;
             }
 
@@ -97,29 +97,29 @@ namespace Tie_to_Tree
             for (int i = 0; i < candidates.Count; i++)
             {
                 TreeCandidate candidate = candidates[i];
-                string label = "TietoTree.TreeOption".Translate(TreeBindingUtility.DescribeTree(candidate.tree).CapitalizeFirst(), Mathf.RoundToInt(Mathf.Sqrt(candidate.distance)));
+                string label = "TietoTree.TreeOption".Translate(TreeBindingUtility.DescribeTarget(candidate.target).CapitalizeFirst(), Mathf.RoundToInt(Mathf.Sqrt(candidate.distance)));
                 options.Add(new FloatMenuOption(label, delegate
                 {
                     StartJob(captor, target, candidate);
-                }, candidate.tree, Color.white, MenuOptionPriority.Default, delegate(Rect _)
+                }, candidate.target, Color.white, MenuOptionPriority.Default, delegate(Rect _)
                 {
-                    TargetHighlighter.Highlight(new GlobalTargetInfo(candidate.tree), arrow: true, colonistBar: false, circleOverlay: true);
-                    TargetHighlighter.Highlight(new GlobalTargetInfo(candidate.cell, candidate.tree.Map), arrow: false, colonistBar: false, circleOverlay: true);
+                    TargetHighlighter.Highlight(new GlobalTargetInfo(candidate.target), arrow: true, colonistBar: false, circleOverlay: true);
+                    TargetHighlighter.Highlight(new GlobalTargetInfo(candidate.cell, candidate.target.Map), arrow: false, colonistBar: false, circleOverlay: true);
                 }));
             }
 
-            Find.WindowStack.Add(new FloatMenu(options, "TietoTree.PickTreeTitle".Translate()));
+            Find.WindowStack.Add(new FloatMenu(options, "TietoTree.PickTargetTitle".Translate()));
         }
 
         private static void StartJob(Pawn captor, Pawn target, TreeCandidate candidate)
         {
-            if (!TreeBindingUtility.IsTreeUsable(candidate.tree, captor, target) || !TreeBindingUtility.IsCellUsable(candidate.cell, candidate.tree.Map, captor, target))
+            if (!TreeBindingUtility.IsTargetUsable(candidate.target, captor, target) || !TreeBindingUtility.IsCellUsable(candidate.cell, candidate.target.Map, captor, target, candidate.target))
             {
-                Messages.Message("TietoTree.CannotTieToTree".Translate() + ": " + "TietoTree.TreeNoLongerValid".Translate(), target, MessageTypeDefOf.RejectInput, historical: false);
+                Messages.Message("TietoTree.CannotTieToTarget".Translate() + ": " + "TietoTree.TargetNoLongerValid".Translate(), target, MessageTypeDefOf.RejectInput, historical: false);
                 return;
             }
 
-            Job job = JobMaker.MakeJob(TietoTreeDefOf.TietoTree_TieToTree, target, candidate.tree, candidate.cell);
+            Job job = JobMaker.MakeJob(TietoTreeDefOf.TietoTree_TieToTree, target, candidate.target, candidate.cell);
             job.count = 1;
             captor.jobs.TryTakeOrderedJob(job, JobTag.Misc);
 
